@@ -7,7 +7,7 @@ set -euo pipefail
 main() {
     SKILL_DIR="${HOME}/.claude/skills/ads"
     AGENT_DIR="${HOME}/.claude/agents"
-    REPO_URL="https://github.com/AgriciDaniel/claude-ads"
+    REPO_URL="https://github.com/omarbuildstuff/claude-ads-fixed"
 
     echo "════════════════════════════════════════"
     echo "║   Claude Ads - Installer             ║"
