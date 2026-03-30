@@ -15,9 +15,18 @@ description: >
 1. Collect landing page URLs from active ad campaigns
 2. Read `ads/references/benchmarks.md` for conversion rate benchmarks
 3. Read `ads/references/conversion-tracking.md` for pixel/tag verification
-4. Assess each landing page for ad-specific quality factors
-5. Score landing pages and identify improvement opportunities
-6. Generate recommendations prioritized by conversion impact
+4. Fetch each landing page:
+   - **WebFetch** works for most static/server-rendered pages
+   - **JS-heavy SPAs** (React/Next.js/Vue) often return empty content via WebFetch —
+     use the Playwright fetcher instead:
+     ```bash
+     python3 ~/.claude/skills/ads/scripts/fetch_page.py --url https://example.com
+     python3 ~/.claude/skills/ads/scripts/fetch_page.py --url https://example.com --screenshot /tmp/lp.png
+     ```
+     Returns JSON with full visible text, headings, CTAs, and meta tags.
+5. Assess each landing page for ad-specific quality factors
+6. Score landing pages and identify improvement opportunities
+7. Generate recommendations prioritized by conversion impact
 
 ## Message Match Assessment
 

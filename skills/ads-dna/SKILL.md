@@ -42,6 +42,14 @@ Fetch in this order:
 
 **If `--quick` flag was provided**: fetch the homepage only — skip steps 2 and 3.
 
+**If WebFetch returns empty or minimal content** (JS-heavy SPA — React/Next.js/Vue),
+fall back to the Playwright fetcher which renders the full page:
+```bash
+python3 ~/.claude/skills/ads/scripts/fetch_page.py --url <url> --css --screenshot /tmp/brand.png
+```
+This returns rendered text, headings, CTAs, inline CSS, and Google Fonts URLs as JSON —
+everything needed for brand extraction from a dynamic site.
+
 If a secondary page returns a 404 or redirect error, continue with fewer pages and note:
 "Secondary pages unavailable — extraction based on homepage only. Confidence may be lower."
 

@@ -92,6 +92,7 @@ main() {
     echo "    • 10 agents (6 audit + 4 creative)"
     echo "    • 20 reference files"
     echo "    • 11 industry templates"
+    echo "    • 6 Python scripts (scraping, image gen, screenshots)"
     echo ""
     echo "Usage:"
     echo "  1. Start Claude Code:  claude"

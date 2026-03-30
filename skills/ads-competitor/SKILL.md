@@ -14,19 +14,38 @@ description: >
 
 1. Identify target competitors (from user input or industry analysis)
 2. Read `ads/references/benchmarks.md` for industry CPC/CTR/CVR baselines
-3. Research competitor ad presence across platforms
-4. Analyze ad copy, creative, and messaging themes
-5. Estimate competitor spend and keyword strategy
-6. Identify gaps and opportunities
-7. Generate competitive intelligence report
+3. Run `~/.claude/skills/ads/scripts/meta_ad_library.py` for each competitor — use brand name + key keywords as queries
+4. Use WebFetch on competitor landing pages for offer/pricing/messaging details
+5. Analyze ad copy, creative, and messaging themes across all collected data
+6. Estimate competitor spend and keyword strategy
+7. Identify gaps and opportunities
+8. Generate competitive intelligence report
 
 ## Data Sources
 
-### Free Intelligence Sources
+### Automated Scraping (Meta Ad Library)
+
+Use the Playwright scraper for Meta — it bypasses bot detection and renders the JS-heavy page:
+
+```bash
+python3 ~/.claude/skills/ads/scripts/meta_ad_library.py --query "ADVERTISER OR KEYWORD" --country US --limit 20
+```
+
+**Query strategies:**
+- By advertiser name: `--query "Muslim Marketing Mastery"`
+- By keyword: `--query "halal business"` or `--query "influencer marketing agency"`
+- By domain: `--query "imaccelerator"`
+- Add `--country GB` for UK, `--country AU` for Australia, etc.
+
+**Output:** JSON array with `advertiser`, `status`, `dates`, `ad_variants`, `body` (full ad copy), and `note` (if ad was removed).
+
+**Important:** Run 2–3 queries per competitor (their brand name + key keywords) since Meta keyword search is broad. Note ads flagged as removed — a high removal rate signals aggressive/policy-violating ad copy.
+
+### Free Intelligence Sources (Manual)
 | Source | Platform | What You Can Find |
 |--------|----------|------------------|
 | Google Ads Transparency Center | Google | Active ads, formats, geo targeting |
-| Meta Ad Library | Meta/Instagram | All active ads, creative, copy, spend range |
+| Meta Ad Library | Meta/Instagram | Use the script above — do not use WebFetch |
 | LinkedIn Ad Library | LinkedIn | Active ads from company pages |
 | TikTok Creative Center | TikTok | Top ads, trending creative, hashtags |
 | Microsoft Ads | Microsoft | Limited — use auction insights |

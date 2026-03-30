@@ -5,6 +5,20 @@ All notable changes to claude-ads are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-03-30
+
+### Added
+- **Meta Ad Library Playwright scraper** (`scripts/meta_ad_library.py`): bypasses bot detection and JS rendering to extract competitor ad copy, status, dates, variant counts, and full body text directly from `facebook.com/ads/library`. Used by `/ads competitor` and `/ads plan` competitive analysis step. Supports keyword and advertiser name queries, country filtering, and all-ads vs active-only modes
+- **Playwright page fetcher** (`scripts/fetch_page.py`): renders any URL (including JS-heavy SPAs — React, Next.js, Vue) and returns structured JSON with full visible text, H1/H2 headings, CTAs, meta tags, inline CSS, and Google Fonts URLs. Used as fallback by `/ads landing` and `/ads dna` when WebFetch returns empty or minimal content
+- **Playwright fallback guidance** in `ads-landing/SKILL.md`: step 4 now explicitly instructs use of `fetch_page.py` for JS-heavy landing pages that return empty content via WebFetch
+- **Playwright fallback guidance** in `ads-dna/SKILL.md`: SPA brand sites can now be extracted with `fetch_page.py --css` when WebFetch fails to capture CSS or page text
+
+### Changed
+- `ads-competitor/SKILL.md`: Meta Ad Library research step updated to use `meta_ad_library.py` scraper instead of WebFetch (which is blocked by Meta's bot detection)
+- `ads-plan/SKILL.md`: Competitive analysis step (§2) now calls `meta_ad_library.py` for Meta competitor research
+- `scripts/fetch_page.py`: Upgraded from requests-based HTTP fetcher to full Playwright renderer — handles JS-rendered pages, SPA frameworks, returns structured JSON instead of raw HTML
+- `plugin.json`: version bumped to 2.1.0
+
 ## [1.2.0] - 2026-03-12
 
 ### Added

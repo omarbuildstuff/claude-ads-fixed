@@ -107,6 +107,7 @@ function Main {
         Write-Host "    - 10 agents (6 audit + 4 creative)"
         Write-Host "    - 20 reference files"
         Write-Host "    - 11 industry templates"
+        Write-Host "    - 6 Python scripts (scraping, image gen, screenshots)"
         Write-Host ""
         Write-Host "Usage:"
         Write-Host "  1. Start Claude Code:  claude"

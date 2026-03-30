@@ -22,7 +22,13 @@ description: >
 
 ### 2. Competitive Analysis
 - Identify top 3-5 competitors
-- Analyze their ad presence across platforms (Google Ads Transparency, Meta Ad Library)
+- **Meta Ad Library** — use the Playwright scraper (not WebFetch, which is blocked):
+  ```bash
+  python3 ~/.claude/skills/ads/scripts/meta_ad_library.py --query "COMPETITOR NAME" --country US --limit 15
+  python3 ~/.claude/skills/ads/scripts/meta_ad_library.py --query "KEY KEYWORD" --country US --limit 15
+  ```
+- **Google Ads Transparency Center** — use WebFetch on `https://adstransparency.google.com`
+- Use WebFetch on competitor landing pages for offer/pricing/messaging details
 - Estimate competitor spend levels and platform mix
 - Identify messaging themes and creative approaches
 - Note keyword/audience gaps (opportunities competitors are missing)

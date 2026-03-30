@@ -1,125 +1,138 @@
 #!/usr/bin/env python3
 """
-Fetch a landing page for ad campaign quality analysis.
+Playwright-based page fetcher for JS-heavy websites (SPAs, React, Next.js).
+
+Use when WebFetch returns empty or minimal content because the page renders
+client-side. Works for landing pages, brand sites, competitor sites, etc.
 
 Usage:
-    python fetch_page.py https://example.com/landing
-    python fetch_page.py https://example.com/landing --output page.html
+    python3 fetch_page.py --url https://example.com
+    python3 fetch_page.py --url https://example.com --screenshot /tmp/page.png
+    python3 fetch_page.py --url https://example.com --css  # also extract CSS
+
+Output: JSON with page text, title, meta tags, and optional CSS/screenshot.
 """
 
 import argparse
+import json
 import sys
-from urllib.parse import urlparse
-
-try:
-    import requests
-except ImportError:
-    print("Error: requests library required. Install with: pip install -r requirements.txt")
-    sys.exit(1)
+import time
+from playwright.sync_api import sync_playwright
 
 
-DEFAULT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; ClaudeAds/1.1; +https://github.com/AgriciDaniel/claude-ads)",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.5",
-    "Accept-Encoding": "gzip, deflate",
-    "Connection": "keep-alive",
-}
+CHROME_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/124.0.0.0 Safari/537.36"
+)
 
 
-def fetch_page(
-    url: str,
-    timeout: int = 30,
-    follow_redirects: bool = True,
-    max_redirects: int = 5,
-) -> dict:
-    """
-    Fetch a landing page and return response details relevant to ad quality checks.
-
-    Returns:
-        Dictionary with url, status_code, content, headers, redirect_chain, error
-    """
-    result = {
-        "url": url,
-        "status_code": None,
-        "content": None,
-        "headers": {},
-        "redirect_chain": [],
-        "error": None,
-    }
-
-    parsed = urlparse(url)
-    if not parsed.scheme:
-        url = f"https://{url}"
-        parsed = urlparse(url)
-
-    if parsed.scheme not in ("http", "https"):
-        result["error"] = f"Invalid URL scheme: {parsed.scheme}"
-        return result
-
-    try:
-        session = requests.Session()
-        session.max_redirects = max_redirects
-
-        response = session.get(
-            url,
-            headers=DEFAULT_HEADERS,
-            timeout=timeout,
-            allow_redirects=follow_redirects,
+def fetch(url: str, screenshot_path: str | None, extract_css: bool) -> dict:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+        )
+        context = browser.new_context(
+            user_agent=CHROME_UA,
+            viewport={"width": 1280, "height": 900},
+            locale="en-US",
+        )
+        page = context.new_page()
+        page.add_init_script(
+            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
         )
 
-        result["url"] = response.url
-        result["status_code"] = response.status_code
-        result["content"] = response.text
-        result["headers"] = dict(response.headers)
+        try:
+            page.goto(url, wait_until="networkidle", timeout=30000)
+        except Exception:
+            # Fallback: domcontentloaded is enough for many SPAs
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=20000)
+                time.sleep(3)
+            except Exception as e:
+                browser.close()
+                return {"error": str(e), "url": url}
 
-        if response.history:
-            result["redirect_chain"] = [r.url for r in response.history]
+        time.sleep(1.5)  # let any deferred JS finish
 
-    except requests.exceptions.Timeout:
-        result["error"] = f"Request timed out after {timeout} seconds"
-    except requests.exceptions.TooManyRedirects:
-        result["error"] = f"Too many redirects (max {max_redirects})"
-    except requests.exceptions.SSLError as e:
-        result["error"] = f"SSL error: {e}"
-    except requests.exceptions.ConnectionError as e:
-        result["error"] = f"Connection error: {e}"
-    except requests.exceptions.RequestException as e:
-        result["error"] = f"Request failed: {e}"
+        result = {"url": url}
 
-    return result
+        # Title
+        result["title"] = page.title()
+
+        # Full visible text
+        result["text"] = page.evaluate("() => document.body.innerText").strip()
+
+        # Meta tags (description, og:title, og:image, keywords)
+        result["meta"] = page.evaluate("""
+            () => {
+                const get = (attr, val) => {
+                    const el = document.querySelector(`meta[${attr}="${val}"]`);
+                    return el ? el.getAttribute('content') : null;
+                };
+                return {
+                    description: get('name', 'description'),
+                    og_title: get('property', 'og:title'),
+                    og_description: get('property', 'og:description'),
+                    og_image: get('property', 'og:image'),
+                    keywords: get('name', 'keywords'),
+                };
+            }
+        """)
+
+        # H1/H2 headings
+        result["headings"] = page.evaluate("""
+            () => ({
+                h1: [...document.querySelectorAll('h1')].map(e => e.innerText.trim()).filter(Boolean),
+                h2: [...document.querySelectorAll('h2')].map(e => e.innerText.trim()).filter(Boolean).slice(0, 8),
+            })
+        """)
+
+        # CTA buttons
+        result["ctas"] = page.evaluate("""
+            () => [...document.querySelectorAll('a, button')]
+                .map(e => e.innerText.trim())
+                .filter(t => t.length > 0 && t.length < 60)
+                .filter((v, i, a) => a.indexOf(v) === i)
+                .slice(0, 15)
+        """)
+
+        # CSS (optional — useful for brand color/font extraction)
+        if extract_css:
+            result["css_inline"] = page.evaluate("""
+                () => [...document.querySelectorAll('style')]
+                    .map(s => s.innerText)
+                    .join('\\n---\\n')
+                    .substring(0, 8000)
+            """)
+            result["google_fonts"] = page.evaluate("""
+                () => [...document.querySelectorAll('link[href*="fonts.googleapis.com"]')]
+                    .map(l => l.href)
+            """)
+
+        # Screenshot (optional)
+        if screenshot_path:
+            page.screenshot(path=screenshot_path, full_page=False)
+            result["screenshot"] = screenshot_path
+
+        browser.close()
+        return result
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Fetch a landing page for ad quality analysis")
-    parser.add_argument("url", help="URL to fetch")
-    parser.add_argument("--output", "-o", help="Output file path")
-    parser.add_argument("--timeout", "-t", type=int, default=30, help="Timeout in seconds")
-    parser.add_argument("--no-redirects", action="store_true", help="Don't follow redirects")
-
+    parser = argparse.ArgumentParser(description="Render and extract content from any webpage")
+    parser.add_argument("--url", required=True, help="URL to fetch")
+    parser.add_argument("--screenshot", help="Save screenshot to this path (e.g. /tmp/page.png)")
+    parser.add_argument("--css", action="store_true", help="Also extract inline CSS and Google Fonts")
     args = parser.parse_args()
 
-    result = fetch_page(
-        args.url,
-        timeout=args.timeout,
-        follow_redirects=not args.no_redirects,
-    )
-
-    if result["error"]:
-        print(f"Error: {result['error']}", file=sys.stderr)
+    try:
+        data = fetch(args.url, args.screenshot, args.css)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+    except Exception as e:
+        print(json.dumps({"error": str(e)}), file=sys.stderr)
         sys.exit(1)
-
-    if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(result["content"])
-        print(f"Saved to {args.output}")
-    else:
-        print(result["content"])
-
-    print(f"\nURL: {result['url']}", file=sys.stderr)
-    print(f"Status: {result['status_code']}", file=sys.stderr)
-    if result["redirect_chain"]:
-        print(f"Redirects: {' -> '.join(result['redirect_chain'])}", file=sys.stderr)
 
 
 if __name__ == "__main__":
